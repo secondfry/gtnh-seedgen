@@ -7,6 +7,7 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.function.Consumer;
 
@@ -51,12 +52,22 @@ final class RwgWorkerPool<W> {
             idle.clear();
         }
         // A dispatched task may be dropped by DH's executor during shutdown.
-        cancelled.forEach(job -> job.reject("SeedGen world closed before generation started"));
+        for (Job<W> job : cancelled) {
+            // FutureTask cancellation drops its callable even if the shared executor still holds the task.
+            if (job.task != null) job.task.cancel(false);
+            job.reject("SeedGen world closed before generation started");
+        }
     }
 
     private void dispatch(W worker, Job<W> job) {
+        FutureTask<Void> task;
+        synchronized (this) {
+            if (!dispatched.contains(job)) return;
+            task = new FutureTask<>(() -> run(worker, job), null);
+            job.task = task;
+        }
         try {
-            job.executor.execute(() -> run(worker, job));
+            job.executor.execute(task);
         } catch (RuntimeException e) {
             synchronized (this) {
                 if (!dispatched.remove(job)) return;
@@ -101,6 +112,7 @@ final class RwgWorkerPool<W> {
         final Executor executor;
         final Consumer<W> work;
         final CompletableFuture<Void> done = new CompletableFuture<>();
+        FutureTask<Void> task;
 
         Job(Executor executor, Consumer<W> work) {
             this.executor = executor;
