@@ -1,0 +1,11 @@
+/build/
+__pycache__/
+*.class
+*.jar
+*.log
+*.jfr
+*.sqlite*
+*.dat
+*.mca
+/server.properties
+/synthetic-seed.txt
