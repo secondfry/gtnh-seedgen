@@ -3,6 +3,7 @@ package seedgen;
 import com.seibel.distanthorizons.api.DhApi;
 import com.seibel.distanthorizons.api.enums.worldGeneration.*;
 import com.seibel.distanthorizons.api.interfaces.block.*;
+import com.seibel.distanthorizons.api.interfaces.config.IDhApiConfigValue;
 import com.seibel.distanthorizons.api.interfaces.override.worldGenerator.IDhApiWorldGenerator;
 import com.seibel.distanthorizons.api.interfaces.world.IDhApiLevelWrapper;
 import com.seibel.distanthorizons.api.methods.events.DhApiEventRegister;
@@ -29,7 +30,6 @@ import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
-import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.function.Consumer;
@@ -62,12 +62,17 @@ public class RwgRoughAddon {
     }
 
     private static final class Generator implements IDhApiWorldGenerator {
-        private final ArrayBlockingQueue<Worker> workers = new ArrayBlockingQueue<>(2);
+        private final RwgWorkerPool<Worker> workers;
 
         Generator(IDhApiLevelWrapper level, WorldServer world) {
             // RWG constructors read world data and invoke Forge hooks on the level-load thread.
-            workers.add(new Worker(level, world));
-            workers.add(new Worker(level, world));
+            IDhApiConfigValue<Integer> threads = DhApi.Delayed.configs.multiThreading().threadCount();
+            int count = Math.max(1, threads.getValue());
+            ArrayList<Worker> samplers = new ArrayList<>(count);
+            for (int i = 0; i < count; i++) samplers.add(new Worker(level, world));
+            Integer maximum = threads.getMaxValue();
+            int pendingLimit = Math.max(count, maximum == null ? Runtime.getRuntime().availableProcessors() : maximum);
+            workers = new RwgWorkerPool<>(samplers, pendingLimit);
         }
 
         @Override public EDhApiWorldGeneratorReturnType getReturnType() { return EDhApiWorldGeneratorReturnType.API_DATA_SOURCES; }
@@ -75,27 +80,23 @@ public class RwgRoughAddon {
         @Override public byte getSmallestDataDetailLevel() { return 0; }
         @Override public boolean runApiValidation() { return true; }
         @Override public void preGeneratorTaskStart() {}
-        @Override public void close() {}
+        @Override public void close() { workers.close(); }
+
+        // Older DH builds lack the optional scheduling capability method.
+        public boolean supportsIntegratedPreviewScheduling() { return true; }
 
         @Override public CompletableFuture<Void> generateLod(int chunkX, int chunkZ, int posX, int posZ,
                 byte detail, IDhApiFullDataSource data, EDhApiDistantGeneratorMode mode, ExecutorService executor,
                 Consumer<IDhApiFullDataSource> result) {
-            return CompletableFuture.runAsync(() -> {
-                if (detail < 0 || detail > getLargestDataDetailLevel()) throw new IllegalArgumentException("Invalid detail " + detail);
-                Worker worker;
-                try {
-                    worker = workers.take();
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    throw new IllegalStateException("Interrupted while waiting for RWG", e);
-                }
-                try {
-                    worker.fill(chunkX * 16, chunkZ * 16, detail, data);
-                } finally {
-                    workers.add(worker);
-                }
+            if (detail < 0 || detail > getLargestDataDetailLevel()) {
+                CompletableFuture<Void> failed = new CompletableFuture<>();
+                failed.completeExceptionally(new IllegalArgumentException("Invalid detail " + detail));
+                return failed;
+            }
+            return workers.submit(executor, worker -> {
+                worker.fill(chunkX * 16, chunkZ * 16, detail, data);
                 result.accept(data);
-            }, executor);
+            });
         }
     }
 

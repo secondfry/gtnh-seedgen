@@ -46,6 +46,10 @@ disposable server with classic RWG. Add the JVM argument
 and open the copied world. The console prints `Registered classic RWG noise generator` once
 the addon activates for the classic RWG overworld. Without the property the addon stays inactive.
 
+SeedGen creates one sampler for each configured Distant Horizons thread when the world opens.
+Reopen the world after changing DH's thread count to update SeedGen's sampler count. Requests wait
+for a sampler before entering DH's shared executor, where DH still controls thread priority.
+
 Use a fresh DH cache to compare preview changes. Existing sections can remain cached until
 real chunks replace them.
 
