@@ -21,11 +21,13 @@ final class FeatureTile {
         final float height;
         final int surfaceY;
         final RealisticBiomeBase biome;
+        final float river;
 
-        Sample(float height, RealisticBiomeBase biome) {
+        Sample(float height, RealisticBiomeBase biome, float river) {
             this.height = height;
             this.surfaceY = Math.max(0, Math.min(WORLD_HEIGHT, (int) height + 1));
             this.biome = biome;
+            this.river = river;
         }
     }
 

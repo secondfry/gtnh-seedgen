@@ -101,7 +101,7 @@ public class RwgRoughAddon {
 
     private static final class Worker {
         private final IDhApiLevelWrapper level;
-        private final ChunkManagerRealistic manager;
+        private final RwgTerrainManager manager;
         private final ChunkGeneratorRealistic generator;
         private final NoiseGenerator vegetationNoise;
         private final CellNoise cell;
@@ -118,9 +118,9 @@ public class RwgRoughAddon {
             this.level = level;
             seed = world.func_72905_C();
             mapFeatures = world.func_72912_H().func_76089_r();
-            manager = new ChunkManagerRealistic(world);
-            generator = new ChunkGeneratorRealistic(world, seed);
             vegetationNoise = NoiseSelector.createNoiseGenerator(seed);
+            manager = new RwgTerrainManager(world, seed, vegetationNoise);
+            generator = new ChunkGeneratorRealistic(world, seed);
             cell = new CellNoise(seed, (short) 0);
             bandedSurface = new RwgBandedSurface(manager, vegetationNoise, seed);
             stone = FeatureTile.encode(Blocks.field_150348_b, 0);
@@ -142,6 +142,7 @@ public class RwgRoughAddon {
             boolean fine = detail == 0;
             int stride = 1 << detail;
             tileNoise.clear();
+            manager.beginSection();
             FeatureTile.Terrain terrain = fine
                     ? this::blendedSample
                     : this::pointSample;
@@ -157,23 +158,19 @@ public class RwgRoughAddon {
                 for (int z = 0; z < width; z++) {
                     int blockX = originX + x * stride + stride / 2;
                     int blockZ = originZ + z * stride + stride / 2;
-                    float river = manager.getRiverStrength(blockX, blockZ);
-                    FeatureTile.Sample sample = fine ? terrain.sample(blockX, blockZ) : pointSample(blockX, blockZ, river);
-                    bandedSurface.paint(terrain, blockX, blockZ, sample, -river, fine);
+                    FeatureTile.Sample sample = terrain.sample(blockX, blockZ);
+                    bandedSurface.paint(terrain, blockX, blockZ, sample, -sample.river, fine);
                     writeColumn(data, column, x, z, bandedSurface.biome(), tile.column(x, z));
                 }
             }
         }
 
         private FeatureTile.Sample pointSample(int x, int z) {
-            return pointSample(x, z, manager.getRiverStrength(x, z));
-        }
-
-        private FeatureTile.Sample pointSample(int x, int z, float river) {
+            float river = manager.getRiverStrength(x, z);
             float ocean = manager.getOceanValue(x, z);
             RealisticBiomeBase biome = manager.getBiomeDataAt(x, z, ocean);
             float height = biome.rNoise(vegetationNoise, cell, x, z, ocean, 1f, river + 1f);
-            return new FeatureTile.Sample(manager.calculateRiver(x, z, river, height), biome);
+            return new FeatureTile.Sample(manager.calculateRiver(x, z, river, height), biome, river);
         }
 
         private FeatureTile.Sample blendedSample(int x, int z) {
@@ -188,7 +185,7 @@ public class RwgRoughAddon {
                     for (int bz = 0; bz < 16; bz++) {
                         // RWG returns height and biome arrays with opposite strides.
                         int index = bx * 16 + bz;
-                        samples[index] = new FeatureTile.Sample(heights[index], biomes[bz * 16 + bx]);
+                        samples[index] = new FeatureTile.Sample(heights[index], biomes[bz * 16 + bx], manager.chunkRiver(index));
                     }
                 }
                 tileNoise.put(key, samples);
