@@ -1,0 +1,11 @@
+{
+  "modListVersion": 2,
+  "modList": [{
+    "modid": "${modId}",
+    "name": "${modName}",
+    "description": "Distant terrain previews for classic Realistic World Gen in GT New Horizons.",
+    "version": "${modVersion}",
+    "mcversion": "${minecraftVersion}",
+    "url": "https://github.com/secondfry/GTNH-SeedGen"
+  }]
+}

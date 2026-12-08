@@ -1,12 +1,14 @@
 package seedgen;
 
-import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.world.WorldServer;
+
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import rwg.biomes.realistic.RealisticBiomeBase;
 import rwg.util.NoiseGenerator;
 import rwg.world.ChunkManagerRealistic;
 
 final class RwgTerrainManager extends ChunkManagerRealistic {
+
     private final Long2ObjectOpenHashMap<RealisticBiomeBase> biomeSamples = new Long2ObjectOpenHashMap<>();
     private final float[] chunkRivers = new float[256];
     private final NoiseGenerator noise;
@@ -50,6 +52,6 @@ final class RwgTerrainManager extends ChunkManagerRealistic {
         if (!(strength < 0f && height > 59f)) return height;
         float carve = river.strength(x, z, 50D / 1300D);
         return height * (carve + 1f)
-                + (59f + noise.noise2(x / 12f, z / 12f) * 2f + noise.noise2(x / 8f, z / 8f) * 1.5f) * -carve;
+            + (59f + noise.noise2(x / 12f, z / 12f) * 2f + noise.noise2(x / 8f, z / 8f) * 1.5f) * -carve;
     }
 }

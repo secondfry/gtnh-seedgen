@@ -16,7 +16,7 @@ from time import monotonic
 
 
 WORLD = "SeedGenWorld"
-ADDON_JAR = "rwg-rough-experiment-0.9.jar"
+ADDON_JAR_PREFIXES = ("GTNH-SeedGen-", "rwg-rough-experiment-")
 
 
 def seed_value(text):
@@ -35,11 +35,17 @@ def prepare(args, seed):
     pack = args.pack
     world = pack / WORLD
     required = [pack / "java9args.txt", pack / "lwjgl3ify-forgePatches.jar"]
-    if args.world_type == "rwg":
-        required.append(pack / "mods" / ADDON_JAR)
     for path in required:
         if not path.is_file():
             raise ValueError(f"Required server input is missing: {path}")
+    if args.world_type == "rwg":
+        addons = [
+            path for path in (pack / "mods").glob("*.jar")
+            if path.is_file() and path.name.startswith(ADDON_JAR_PREFIXES)
+            and not path.stem.endswith(("-dev", "-sources", "-javadoc", "-api"))
+        ]
+        if len(addons) != 1:
+            raise ValueError("Install one GTNH SeedGen release jar in the disposable server's mods folder.")
     dh_jars = [path for path in (pack / "mods").glob("DistantHorizons-forge17-*.jar") if path.is_file()]
     if len(dh_jars) != 1:
         raise ValueError("Install one Distant Horizons Forge 1.7.10 jar in the disposable server's mods folder.")

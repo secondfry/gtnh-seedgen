@@ -9,3 +9,6 @@ __pycache__/
 *.mca
 /server.properties
 /synthetic-seed.txt
+.gradle/
+/.idea/
+!gradle/wrapper/gradle-wrapper.jar

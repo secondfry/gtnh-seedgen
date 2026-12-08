@@ -1,31 +1,5 @@
 package seedgen;
 
-import com.seibel.distanthorizons.api.DhApi;
-import com.seibel.distanthorizons.api.enums.worldGeneration.*;
-import com.seibel.distanthorizons.api.interfaces.block.*;
-import com.seibel.distanthorizons.api.interfaces.config.IDhApiConfigValue;
-import com.seibel.distanthorizons.api.interfaces.override.worldGenerator.IDhApiWorldGenerator;
-import com.seibel.distanthorizons.api.interfaces.world.IDhApiLevelWrapper;
-import com.seibel.distanthorizons.api.methods.events.DhApiEventRegister;
-import com.seibel.distanthorizons.api.methods.events.abstractEvents.DhApiLevelLoadEvent;
-import com.seibel.distanthorizons.api.methods.events.sharedParameterObjects.DhApiEventParam;
-import com.seibel.distanthorizons.api.methods.override.DhApiWorldGeneratorOverrideRegister;
-import com.seibel.distanthorizons.api.objects.DhApiResult;
-import com.seibel.distanthorizons.api.objects.data.*;
-import cpw.mods.fml.common.Mod;
-import cpw.mods.fml.common.event.FMLInitializationEvent;
-import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
-import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
-import net.minecraft.block.Block;
-import net.minecraft.init.Blocks;
-import net.minecraft.world.WorldServer;
-import net.minecraft.world.biome.BiomeGenBase;
-import rwg.biomes.realistic.RealisticBiomeBase;
-import rwg.util.CellNoise;
-import rwg.util.NoiseGenerator;
-import rwg.util.NoiseSelector;
-import rwg.world.ChunkGeneratorRealistic;
-import rwg.world.ChunkManagerRealistic;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -34,25 +8,72 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.function.Consumer;
 
-@Mod(modid="seedgenrwgrough", name="RWG rough LOD experiment", version="0.9", acceptableRemoteVersions="*")
+import net.minecraft.block.Block;
+import net.minecraft.init.Blocks;
+import net.minecraft.world.WorldServer;
+import net.minecraft.world.biome.BiomeGenBase;
+
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
+import com.seibel.distanthorizons.api.DhApi;
+import com.seibel.distanthorizons.api.enums.worldGeneration.EDhApiDistantGeneratorMode;
+import com.seibel.distanthorizons.api.enums.worldGeneration.EDhApiWorldGenerationStep;
+import com.seibel.distanthorizons.api.enums.worldGeneration.EDhApiWorldGeneratorReturnType;
+import com.seibel.distanthorizons.api.interfaces.block.IDhApiBiomeWrapper;
+import com.seibel.distanthorizons.api.interfaces.block.IDhApiBlockStateWrapper;
+import com.seibel.distanthorizons.api.interfaces.config.IDhApiConfigValue;
+import com.seibel.distanthorizons.api.interfaces.override.worldGenerator.IDhApiWorldGenerator;
+import com.seibel.distanthorizons.api.interfaces.world.IDhApiLevelWrapper;
+import com.seibel.distanthorizons.api.methods.events.DhApiEventRegister;
+import com.seibel.distanthorizons.api.methods.events.abstractEvents.DhApiLevelLoadEvent;
+import com.seibel.distanthorizons.api.methods.events.sharedParameterObjects.DhApiEventParam;
+import com.seibel.distanthorizons.api.methods.override.DhApiWorldGeneratorOverrideRegister;
+import com.seibel.distanthorizons.api.objects.DhApiResult;
+import com.seibel.distanthorizons.api.objects.data.DhApiTerrainDataPoint;
+import com.seibel.distanthorizons.api.objects.data.IDhApiFullDataSource;
+
+import cpw.mods.fml.common.Mod;
+import cpw.mods.fml.common.event.FMLInitializationEvent;
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import rwg.biomes.realistic.RealisticBiomeBase;
+import rwg.util.CellNoise;
+import rwg.util.NoiseGenerator;
+import rwg.util.NoiseSelector;
+import rwg.world.ChunkGeneratorRealistic;
+import rwg.world.ChunkManagerRealistic;
+
+@Mod(modid = "gtnhseedgen", name = "GTNH SeedGen", version = Tags.VERSION, acceptableRemoteVersions = "*")
 public class RwgRoughAddon {
+
+    private static final Logger LOGGER = LogManager.getLogger("GTNH SeedGen");
+
     @Mod.EventHandler
     public void init(FMLInitializationEvent event) {
         String target = System.getProperty("seedgen.roughWorld");
         if (target == null || !new File(target).isAbsolute()) return;
         check(DhApiEventRegister.on(DhApiLevelLoadEvent.class, new DhApiLevelLoadEvent() {
-            @Override public void onLevelLoad(DhApiEventParam<EventParam> event) {
+
+            @Override
+            public void onLevelLoad(DhApiEventParam<EventParam> event) {
                 IDhApiLevelWrapper level = event.value.levelWrapper;
                 if (!(level.getWrappedMcObject() instanceof WorldServer)) return;
-                WorldServer world = (WorldServer)level.getWrappedMcObject();
-                if (world.field_73011_w.field_76574_g != 0 || !(world.func_72959_q() instanceof ChunkManagerRealistic)) return;
+                WorldServer world = (WorldServer) level.getWrappedMcObject();
+                if (world.provider.dimensionId != 0 || !(world.getWorldChunkManager() instanceof ChunkManagerRealistic))
+                    return;
                 try {
-                    if (!world.func_72860_G().func_75765_b().getCanonicalFile().equals(new File(target).getCanonicalFile())) return;
+                    if (!world.getSaveHandler()
+                        .getWorldDirectory()
+                        .getCanonicalFile()
+                        .equals(new File(target).getCanonicalFile())) return;
                 } catch (IOException e) {
-                    throw new IllegalStateException("Unable to resolve rough LOD experiment world", e);
+                    throw new IllegalStateException("Unable to resolve the SeedGen preview world", e);
                 }
-                check(DhApiWorldGeneratorOverrideRegister.INSTANCE.registerWorldGeneratorOverride(level, new Generator(level, world)));
-                System.out.println("[seedgenrwgrough] Registered classic RWG noise generator");
+                check(
+                    DhApiWorldGeneratorOverrideRegister.INSTANCE
+                        .registerWorldGeneratorOverride(level, new Generator(level, world)));
+                LOGGER.info("Registered classic RWG noise generator");
             }
         }));
     }
@@ -62,32 +83,61 @@ public class RwgRoughAddon {
     }
 
     private static final class Generator implements IDhApiWorldGenerator {
+
         private final RwgWorkerPool<Worker> workers;
 
         Generator(IDhApiLevelWrapper level, WorldServer world) {
             // RWG constructors read world data and invoke Forge hooks on the level-load thread.
-            IDhApiConfigValue<Integer> threads = DhApi.Delayed.configs.multiThreading().threadCount();
+            IDhApiConfigValue<Integer> threads = DhApi.Delayed.configs.multiThreading()
+                .threadCount();
             int count = Math.max(1, threads.getValue());
             ArrayList<Worker> samplers = new ArrayList<>(count);
             for (int i = 0; i < count; i++) samplers.add(new Worker(level, world));
             Integer maximum = threads.getMaxValue();
-            int pendingLimit = Math.max(count, maximum == null ? Runtime.getRuntime().availableProcessors() : maximum);
+            int pendingLimit = Math.max(
+                count,
+                maximum == null ? Runtime.getRuntime()
+                    .availableProcessors() : maximum);
             workers = new RwgWorkerPool<>(samplers, pendingLimit);
         }
 
-        @Override public EDhApiWorldGeneratorReturnType getReturnType() { return EDhApiWorldGeneratorReturnType.API_DATA_SOURCES; }
-        @Override public byte getLargestDataDetailLevel() { return 8; }
-        @Override public byte getSmallestDataDetailLevel() { return 0; }
-        @Override public boolean runApiValidation() { return true; }
-        @Override public void preGeneratorTaskStart() {}
-        @Override public void close() { workers.close(); }
+        @Override
+        public EDhApiWorldGeneratorReturnType getReturnType() {
+            return EDhApiWorldGeneratorReturnType.API_DATA_SOURCES;
+        }
+
+        @Override
+        public byte getLargestDataDetailLevel() {
+            return 8;
+        }
+
+        @Override
+        public byte getSmallestDataDetailLevel() {
+            return 0;
+        }
+
+        @Override
+        public boolean runApiValidation() {
+            return true;
+        }
+
+        @Override
+        public void preGeneratorTaskStart() {}
+
+        @Override
+        public void close() {
+            workers.close();
+        }
 
         // Older DH builds lack the optional scheduling capability method.
-        public boolean supportsIntegratedPreviewScheduling() { return true; }
+        public boolean supportsIntegratedPreviewScheduling() {
+            return true;
+        }
 
-        @Override public CompletableFuture<Void> generateLod(int chunkX, int chunkZ, int posX, int posZ,
-                byte detail, IDhApiFullDataSource data, EDhApiDistantGeneratorMode mode, ExecutorService executor,
-                Consumer<IDhApiFullDataSource> result) {
+        @Override
+        public CompletableFuture<Void> generateLod(int chunkX, int chunkZ, int posX, int posZ, byte detail,
+            IDhApiFullDataSource data, EDhApiDistantGeneratorMode mode, ExecutorService executor,
+            Consumer<IDhApiFullDataSource> result) {
             if (detail < 0 || detail > getLargestDataDetailLevel()) {
                 CompletableFuture<Void> failed = new CompletableFuture<>();
                 failed.completeExceptionally(new IllegalArgumentException("Invalid detail " + detail));
@@ -101,6 +151,7 @@ public class RwgRoughAddon {
     }
 
     private static final class Worker {
+
         private final IDhApiLevelWrapper level;
         private final RwgTerrainManager manager;
         private final ChunkGeneratorRealistic generator;
@@ -117,24 +168,25 @@ public class RwgRoughAddon {
 
         Worker(IDhApiLevelWrapper level, WorldServer world) {
             this.level = level;
-            seed = world.func_72905_C();
-            mapFeatures = world.func_72912_H().func_76089_r();
+            seed = world.getSeed();
+            mapFeatures = world.getWorldInfo()
+                .isMapFeaturesEnabled();
             vegetationNoise = NoiseSelector.createNoiseGenerator(seed);
             manager = new RwgTerrainManager(world, seed, vegetationNoise);
             generator = new ChunkGeneratorRealistic(world, seed);
             cell = new CellNoise(seed, (short) 0);
             bandedSurface = new RwgBandedSurface(manager, vegetationNoise, seed);
-            stone = FeatureTile.encode(Blocks.field_150348_b, 0);
-            water = FeatureTile.encode(Blocks.field_150355_j, 0);
-            air = FeatureTile.encode(Blocks.field_150350_a, 0);
+            stone = FeatureTile.encode(Blocks.stone, 0);
+            water = FeatureTile.encode(Blocks.water, 0);
+            air = FeatureTile.encode(Blocks.air, 0);
             blocks.put(air, DhApi.Delayed.wrapperFactory.getAirBlockStateWrapper());
         }
 
         private IDhApiBlockStateWrapper block(int state) {
             int packed = state - 1;
             int id = packed >>> 4;
-            return DhApi.Delayed.wrapperFactory.getBlockStateWrapper(
-                    new Object[]{Block.func_149729_e(id), packed & 15, id}, level);
+            return DhApi.Delayed.wrapperFactory
+                .getBlockStateWrapper(new Object[] { Block.getBlockById(id), packed & 15, id }, level);
         }
 
         private void fill(int originX, int originZ, byte detail, IDhApiFullDataSource data) {
@@ -144,11 +196,15 @@ public class RwgRoughAddon {
             int stride = 1 << detail;
             tileNoise.clear();
             manager.beginSection();
-            FeatureTile.Terrain terrain = fine
-                    ? this::blendedSample
-                    : this::pointSample;
-            FeatureTile tile = new FeatureTile(originX, originZ, width, stride, mapFeatures, terrain,
-                    fine ? (x, z) -> terrain.sample(x, z).biome : manager::getBiomeDataAt);
+            FeatureTile.Terrain terrain = fine ? this::blendedSample : this::pointSample;
+            FeatureTile tile = new FeatureTile(
+                originX,
+                originZ,
+                width,
+                stride,
+                mapFeatures,
+                terrain,
+                fine ? (x, z) -> terrain.sample(x, z).biome : manager::getBiomeDataAt);
             RwgVegetation.add(tile, seed, vegetationNoise);
             RwgModFeatures.add(tile, seed);
             RwgStructures.add(tile, seed);
@@ -186,7 +242,10 @@ public class RwgRoughAddon {
                     for (int bz = 0; bz < 16; bz++) {
                         // RWG returns height and biome arrays with opposite strides.
                         int index = bx * 16 + bz;
-                        samples[index] = new FeatureTile.Sample(heights[index], biomes[bz * 16 + bx], manager.chunkRiver(index));
+                        samples[index] = new FeatureTile.Sample(
+                            heights[index],
+                            biomes[bz * 16 + bx],
+                            manager.chunkRiver(index));
                     }
                 }
                 tileNoise.put(key, samples);
@@ -194,10 +253,10 @@ public class RwgRoughAddon {
             return samples[(x & 15) * 16 + (z & 15)];
         }
 
-        private void writeColumn(IDhApiFullDataSource data, ArrayList<DhApiTerrainDataPoint> column,
-                int x, int z, BiomeGenBase base, int[] overlay) {
-            IDhApiBiomeWrapper biome = wrapped.computeIfAbsent(base,
-                    b -> DhApi.Delayed.wrapperFactory.getBiomeWrapper(new Object[]{b}, level));
+        private void writeColumn(IDhApiFullDataSource data, ArrayList<DhApiTerrainDataPoint> column, int x, int z,
+            BiomeGenBase base, int[] overlay) {
+            IDhApiBiomeWrapper biome = wrapped
+                .computeIfAbsent(base, b -> DhApi.Delayed.wrapperFactory.getBiomeWrapper(new Object[] { b }, level));
             column.clear();
             int top = FeatureTile.WORLD_HEIGHT;
             int previous = stateAt(top - 1, overlay);
@@ -221,7 +280,7 @@ public class RwgRoughAddon {
         }
 
         private void addSpan(ArrayList<DhApiTerrainDataPoint> column, int bottom, int top, int state,
-                IDhApiBiomeWrapper biome) {
+            IDhApiBiomeWrapper biome) {
             if (bottom >= top) return;
             IDhApiBlockStateWrapper block = blocks.get(state);
             if (block == null) {

@@ -1,10 +1,12 @@
 package seedgen;
 
 import java.util.Random;
+
 import rwg.util.CellNoise;
 import rwg.util.NoiseGenerator;
 
 final class RwgRiverNoise {
+
     private static final double SQRT_2 = 1.4142135623730950488;
     private final long seed, offset;
     private final NoiseGenerator noise;
@@ -22,8 +24,8 @@ final class RwgRiverNoise {
     float strength(int x, int z, double width) {
         if (!hasSample || x != lastX || z != lastZ) {
             lastDistance = borderDistance(
-                    (x + noise.noise1(z / 240f) * 220f) / 1250D,
-                    (z + noise.noise1(x / 240f) * 220f) / 1250D);
+                (x + noise.noise1(z / 240f) * 220f) / 1250D,
+                (z + noise.noise1(x / 240f) * 220f) / 1250D);
             lastX = x;
             lastZ = z;
             hasSample = true;

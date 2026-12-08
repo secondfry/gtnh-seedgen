@@ -6,35 +6,31 @@ generating Minecraft chunks at those distant positions. Minecraft still generate
 and players normally. DH can replace the preview with more complete data from loaded chunks.
 
 The preview uses RWG height, biomes, and surface painters, including mesa and canyon terracotta.
-It approximates snow, ice, trees, bamboo, redwoods, villages, and slime islands. It omits caves,
+It approximates snow, ice, trees including Greatwood and Silverwood, bamboo, redwoods, villages, and
+slime islands. It omits caves,
 underground rooms, speculative oil wells, and player changes. Coarse LODs skip features smaller
 than their sample spacing.
 
 ## Build
 
-Use a JDK that supports Java 8 targets and the jar tool's `--date` option (tested with Temurin 25),
-PowerShell, and your own extracted GTNH 2.9.2 Java 17–26 server pack. The addon uses Forge and the
-classic RWG, Natura, Biomes O’ Plenty, Tinkers’ Construct, and Thaumcraft jars from the pack.
-DH and fastutil are separate build inputs. Use fastutil 8.5.18 from the pack's launcher
-dependencies. At runtime GTNHLib supplies fastutil.
+Use a JDK supported by the Gradle wrapper (tested with Temurin 25). The build follows
+[GTNH ExampleMod][examplemod] and resolves the GTNH 2.9.2 compile dependencies through Maven.
+Build Distant Horizons 3.4.1-dev from the [SeedGen preview branch][dh] first, following that branch's
+instructions for the Forge 1.7.10 jar. Use the same DH build when compiling and running the addon.
 
-In a Forge 1.7.10 development checkout such as [GTNH ExampleMod][examplemod], run
-`./gradlew deobfuscateMergedJarToSrg` to produce the [SRG-mapped Minecraft jar][rfg].
-Then run from this checkout, substituting your local paths.
+From this checkout, set the intended artifact version and run the Gradle wrapper. This replaces
+the old PowerShell build and its local SRG, pack, and fastutil arguments.
 
 ```powershell
-./build.ps1 -SrgJar ../ExampleMod/build/rfg/srg_merged_minecraft.jar `
-  -Pack ../GTNH-Server -DhJar ../dependencies/DistantHorizons-forge17-1.7.10.jar `
-  -FastutilJar ../dependencies/fastutil-8.5.18.jar
+$env:VERSION = '0.10.0'
+.\gradlew.bat build "-PdhJar=C:/dependencies/DistantHorizons-forge17-1.7.10.jar"
 ```
 
-The build writes `build/rwg-rough-experiment-0.9.jar`; its Java 8 bytecode contains only SeedGen
-classes. The supported pair uses Distant Horizons 3.4.1-dev from the [SeedGen preview branch][dh].
-Use the same DH build when compiling and running the addon. Follow the DH branch's build
-instructions to produce the Forge 1.7.10 jar.
+On Linux or macOS, run `VERSION=0.10.0 ./gradlew build -PdhJar=/path/to/the/DistantHorizons.jar`.
+Install the reobfuscated `build/libs/GTNH-SeedGen-0.10.0.jar`. The addon targets Java 8 bytecode.
+At runtime the pack supplies its mods and GTNHLib supplies fastutil.
 
 [examplemod]: https://github.com/GTNewHorizons/ExampleMod1.7.10
-[rfg]: https://github.com/GTNewHorizons/RetroFuturaGradle/blob/master/docs/mcp-forge.md
 [dh]: https://github.com/secondfry/distant-horizons/tree/gtnh/seedgen
 
 ## Preview a copied save
@@ -81,13 +77,16 @@ The published code contains only SeedGen source and the build and run scripts. T
 the installed mod classes and reuses their registered block and biome types.
 
 - Terrain, surface, and vegetation approximations follow Ted80's classic [Realistic World Gen][rwg]
-  as maintained by GT New Horizons (GPL-3.0). The addon delegates noise and surface painting to RWG.
+  as maintained by GT New Horizons (GPL-3.0). The addon calls RWG's surface painters and noise
+  routines. Its optimized river sampler follows RWG's GPL-licensed river and cellular noise logic.
 - The candidate grid in `RwgStructures.java` follows AstroTibs' [VillageNames][villages] (GPL-3.0)
   and the GTNH 2.9.2 village settings. The preview uses its own simplified house geometry.
 - Slime island placement follows [Tinkers’ Construct][tinkers] (LGPL-3.0). The preview uses a
   seeded ellipse and simplified layers with the installed mod's blocks.
-- Greatwood and Silverwood use the observed placement rules of Azanor's [Thaumcraft 4][thaumcraft].
-  SeedGen calls installed classes for eligibility and uses its own canopy geometry.
+- Greatwood and Silverwood placement rolls and eligibility follow Azanor's [Thaumcraft 4][thaumcraft].
+  The rules were inspected with `javap -c -p` against the installed
+  `Thaumcraft-1.7.10-4.2.3.5.jar`. The addon calls the installed eligibility helpers and draws its own
+  canopy geometry. The original SeedGen implementation was never consulted for this addon.
 - The addon uses the [Distant Horizons API][upstream-dh] for level events and section output.
 
 [license]: LICENSE

@@ -1,23 +1,28 @@
 package seedgen;
 
-import net.minecraft.block.Block;
-import net.minecraft.world.biome.BiomeGenBase;
-import rwg.biomes.realistic.RealisticBiomeBase;
-
 import java.util.Arrays;
 
+import net.minecraft.block.Block;
+import net.minecraft.world.biome.BiomeGenBase;
+
+import rwg.biomes.realistic.RealisticBiomeBase;
+
 final class FeatureTile {
+
     static final int WORLD_HEIGHT = 256;
 
     interface Terrain {
+
         Sample sample(int blockX, int blockZ);
     }
 
     interface Biomes {
+
         RealisticBiomeBase at(int blockX, int blockZ);
     }
 
     static final class Sample {
+
         final float height;
         final int surfaceY;
         final RealisticBiomeBase biome;
@@ -48,27 +53,53 @@ final class FeatureTile {
         this.columns = new int[width * width][];
     }
 
-    int minX() { return originX; }
-    int minZ() { return originZ; }
-    int maxX() { return originX + width * stride; }
-    int maxZ() { return originZ + width * stride; }
-    int stride() { return stride; }
-    boolean hasMapFeatures() { return mapFeatures; }
+    int minX() {
+        return originX;
+    }
+
+    int minZ() {
+        return originZ;
+    }
+
+    int maxX() {
+        return originX + width * stride;
+    }
+
+    int maxZ() {
+        return originZ + width * stride;
+    }
+
+    int stride() {
+        return stride;
+    }
+
+    boolean hasMapFeatures() {
+        return mapFeatures;
+    }
 
     boolean supports(int horizontalSpan, int verticalSpan) {
         return Math.max(horizontalSpan, verticalSpan) >= stride;
     }
 
     boolean intersectsCrown(int x, int z, int radius) {
-        return x + radius >= minX() && x - radius < maxX()
-                && z + radius >= minZ() && z - radius < maxZ();
+        return x + radius >= minX() && x - radius < maxX() && z + radius >= minZ() && z - radius < maxZ();
     }
 
-    int surfaceY(int x, int z) { return terrain.sample(x, z).surfaceY; }
-    RealisticBiomeBase realisticBiome(int x, int z) { return biomes.at(x, z); }
-    BiomeGenBase biome(int x, int z) { return realisticBiome(x, z).baseBiome; }
+    int surfaceY(int x, int z) {
+        return terrain.sample(x, z).surfaceY;
+    }
 
-    int[] column(int x, int z) { return columns[x * width + z]; }
+    RealisticBiomeBase realisticBiome(int x, int z) {
+        return biomes.at(x, z);
+    }
+
+    BiomeGenBase biome(int x, int z) {
+        return realisticBiome(x, z).baseBiome;
+    }
+
+    int[] column(int x, int z) {
+        return columns[x * width + z];
+    }
 
     void fill(int minX, int minZ, int maxX, int maxZ, int bottomY, int topY, Block block, int metadata) {
         int clippedMinX = Math.max(minX, minX());
@@ -90,6 +121,6 @@ final class FeatureTile {
     }
 
     static int encode(Block block, int metadata) {
-        return 1 + (Block.func_149682_b(block) << 4 | metadata & 15);
+        return 1 + (Block.getIdFromBlock(block) << 4 | metadata & 15);
     }
 }

@@ -11,6 +11,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.function.Consumer;
 
 final class RwgWorkerPool<W> {
+
     private final ArrayDeque<W> idle;
     private final ArrayDeque<Job<W>> pending = new ArrayDeque<>();
     private final Set<Job<W>> dispatched = new HashSet<>();
@@ -96,6 +97,7 @@ final class RwgWorkerPool<W> {
     }
 
     private static final class Job<W> {
+
         final Executor executor;
         final Consumer<W> work;
         final CompletableFuture<Void> done = new CompletableFuture<>();
